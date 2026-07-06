@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { ensureDefaultUsers } from "./ensureDefaultUsers";
 import { env } from "./env";
 
 interface MongooseCache {
@@ -19,8 +20,9 @@ export const connectDB = async (): Promise<void> => {
   }
 
   if (!cache.promise) {
-    cache.promise = mongoose.connect(env.mongoUri).then((connection) => {
+    cache.promise = mongoose.connect(env.mongoUri).then(async (connection) => {
       console.log("MongoDB connected successfully");
+      await ensureDefaultUsers();
       return connection;
     });
   }

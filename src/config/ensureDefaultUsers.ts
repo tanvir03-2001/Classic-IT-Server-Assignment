@@ -37,13 +37,25 @@ export const ensureDefaultUsers = async (): Promise<void> => {
 
     const hashedPassword = await bcrypt.hash(user.password, 12);
 
-    await User.create({
-      name: user.name,
-      email: user.email,
-      password: hashedPassword,
-      role: user.role,
-    });
+    try {
+      await User.create({
+        name: user.name,
+        email: user.email,
+        password: hashedPassword,
+        role: user.role,
+      });
 
-    console.log(`Default user created: ${user.email}`);
+      console.log(`Default user created: ${user.email}`);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        (error as Error & { code: number }).code === 11000
+      ) {
+        continue;
+      }
+
+      throw error;
+    }
   }
 };
