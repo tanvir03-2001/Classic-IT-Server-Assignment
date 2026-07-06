@@ -70,38 +70,25 @@ CLIENT_URL=http://localhost:5173
 | `JWT_EXPIRES_IN` | Token expiry duration                | `7d`                                 |
 | `CLIENT_URL`     | Frontend URL (for CORS)              | `http://localhost:5173`              |
 
-### 3. Seed the database
+### 3. Start the development server
 
-Run the seed script to create default users and 4 sample products:
-
-```bash
-npm run seed
-```
-
-> **Warning:** This deletes all existing **users** and **products** before inserting seed data.
-
-Expected output:
-
-```
-Seed completed successfully!
-
---- Login Credentials ---
-Admin:    admin@erp.com / admin123
-Manager:  manager@erp.com / manager123
-Employee: employee@erp.com / employee123
-
-Created 3 users and 4 sample products.
-```
-
-### 4. Start the development server
+Default users are created automatically on startup if they do not already exist in the database (admin, manager, employee).
 
 ```bash
 npm run dev
 ```
 
-The API will be available at `http://localhost:5000`.
+On first run you may see:
 
-Verify the server is running:
+```
+MongoDB connected successfully
+Default user created: admin@erp.com
+Default user created: manager@erp.com
+Default user created: employee@erp.com
+Server running on port 5000
+```
+
+### 4. Verify the API
 
 ```bash
 # Browser or curl
@@ -140,7 +127,6 @@ npm start
 | `npm run dev`   | Start dev server with hot reload    |
 | `npm run build` | Compile TypeScript to `dist/`       |
 | `npm start`     | Run compiled production build       |
-| `npm run seed`  | Seed database with sample data      |
 | `npm run lint`  | Run ESLint                          |
 
 ### Troubleshooting
@@ -150,14 +136,15 @@ npm start
 | `MongoDB connection error` | Ensure MongoDB is running and `MONGODB_URI` is correct |
 | `EADDRINUSE` port 5000 | Stop the other process or change `PORT` in `.env` |
 | CORS error from frontend | Set `CLIENT_URL=http://localhost:5173` in Server `.env` |
-| `Email already registered` on seed | Run `npm run seed` again (it clears users first) |
+| Login fails / invalid credentials | Start the backend (`npm run dev`); default users are created on first startup |
+| Product list is empty | Add products from the **Products** page in the app (admin or manager) |
 | Product image upload fails | `uploads/` folder is created automatically on first upload |
 
 ---
 
 ## Admin Login Credentials
 
-After running `npm run seed`, the following accounts are available:
+When the server starts, it ensures these default accounts exist (created only if missing):
 
 | Role     | Email               | Password      |
 | -------- | ------------------- | ------------- |

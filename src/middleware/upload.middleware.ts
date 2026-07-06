@@ -3,8 +3,9 @@ import path from "path";
 import fs from "fs";
 import { Request, Response, NextFunction } from "express";
 import { ApiError } from "../utils/ApiError";
+import { getUploadsPath } from "../utils/uploadsPath";
 
-const uploadDir = path.join(__dirname, "../../uploads");
+const uploadDir = getUploadsPath();
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });

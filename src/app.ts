@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
-import path from "path";
 import { env } from "./config/env";
+import { getUploadsPath } from "./utils/uploadsPath";
 import { errorHandler, notFound } from "./middleware/error.middleware";
 import userRoutes from "./features/user/user.route";
 import productRoutes from "./features/product/product.route";
@@ -12,13 +12,13 @@ const app = express();
 
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: env.clientUrls,
     credentials: true,
   })
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+app.use("/uploads", express.static(getUploadsPath()));
 
 app.get("/", (_req, res) => {
   res.json({

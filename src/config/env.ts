@@ -8,4 +8,9 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || "fallback-secret",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+  clientUrls: (process.env.CLIENT_URL || "http://localhost:5173")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean),
+  isVercel: Boolean(process.env.VERCEL),
 };
