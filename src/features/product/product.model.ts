@@ -8,6 +8,7 @@ export interface IProduct extends Document {
   sellingPrice: number;
   stockQuantity: number;
   image: string;
+  imagePublicId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +22,7 @@ const productSchema = new Schema<IProduct>(
     sellingPrice: { type: Number, required: true, min: 0 },
     stockQuantity: { type: Number, required: true, min: 0, default: 0 },
     image: { type: String, required: true },
+    imagePublicId: { type: String },
   },
   { timestamps: true }
 );

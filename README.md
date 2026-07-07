@@ -1,6 +1,13 @@
 # Mini ERP — Backend API
 
-Inventory & Sales Management System REST API built with **Node.js**, **Express**, **TypeScript**, and **MongoDB**.
+Inventory & Sales Management System REST API built with **Node.js**, **Express**, **TypeScript**, **MongoDB**, and **Cloudinary**.
+
+## Live URL
+
+| Service | URL |
+| ------- | --- |
+| API     | `https://mini-erp-api-zeta.vercel.app` |
+| Frontend | `https://mini-erp-client-ebon.vercel.app` |
 
 ---
 
@@ -10,16 +17,39 @@ Inventory & Sales Management System REST API built with **Node.js**, **Express**
 
 ```
 Tanvir Assaingment/
-├── Server/          # Backend API (Express + MongoDB)
+├── Server/                     # Backend API (Express + MongoDB + Cloudinary)
+│   ├── api/
+│   │   └── index.ts            # Vercel serverless entry
 │   ├── src/
-│   ├── uploads/     # Product images (auto-created)
+│   │   ├── app.ts              # Express app & routes
+│   │   ├── server.ts           # Local dev server
+│   │   ├── config/             # DB, env, Cloudinary, default users
+│   │   ├── constants/          # Image upload rules
+│   │   ├── features/           # user, product, sale, dashboard
+│   │   ├── middleware/         # auth, RBAC, validation, upload
+│   │   └── utils/              # ApiError, QueryBuilder, Cloudinary
 │   ├── .env.example
+│   ├── vercel.json
 │   └── package.json
-└── Client/          # Frontend app (React + Vite)
+└── Client/                     # Frontend app (React + Vite)
     ├── src/
     ├── .env.example
+    ├── vercel.json
     └── package.json
 ```
+
+### Tech Stack
+
+| Layer        | Technology |
+| ------------ | ---------- |
+| Runtime      | Node.js 18+ |
+| Framework    | Express 4 |
+| Language     | TypeScript |
+| Database     | MongoDB + Mongoose |
+| Auth         | JWT + bcrypt |
+| Validation   | Zod |
+| File upload  | Multer (memory) → Cloudinary |
+| Deployment   | Vercel Serverless |
 
 ### Prerequisites
 
@@ -28,10 +58,13 @@ Tanvir Assaingment/
 | Node.js    | v18+      | [nodejs.org](https://nodejs.org)           |
 | npm        | v9+       | Included with Node.js                      |
 | MongoDB    | v6+       | Local install or MongoDB Atlas connection  |
+| Cloudinary | Free tier | [cloudinary.com](https://cloudinary.com) — required for product images |
 
 **MongoDB (local):** Install MongoDB Community Server and ensure the service is running on `mongodb://localhost:27017`.
 
 **MongoDB Atlas (cloud):** Create a free cluster, copy the connection string, and set it as `MONGODB_URI` in `.env`.
+
+**Cloudinary:** Create a free account → Dashboard → **Settings → API Keys** → copy `Cloud name`, `API Key`, and `API Secret` into `.env`.
 
 ### 1. Install dependencies
 
@@ -60,6 +93,10 @@ MONGODB_URI=mongodb://localhost:27017/mini-erp
 JWT_SECRET=your-super-secret-jwt-key-change-in-production
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
+CLOUDINARY_CLOUD_NAME=your-cloud-name
+CLOUDINARY_API_KEY=your-api-key
+CLOUDINARY_API_SECRET=your-api-secret
+CLOUDINARY_FOLDER=mini-erp/products
 ```
 
 | Variable         | Description                          | Default                              |
@@ -69,10 +106,14 @@ CLIENT_URL=http://localhost:5173
 | `JWT_SECRET`     | Secret key for JWT signing           | *(must change in production)*        |
 | `JWT_EXPIRES_IN` | Token expiry duration                | `7d`                                 |
 | `CLIENT_URL`     | Frontend URL (for CORS)              | `http://localhost:5173`              |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name         | *(required for image upload)*        |
+| `CLOUDINARY_API_KEY`    | Cloudinary API key            | *(required for image upload)*        |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret         | *(required for image upload)*        |
+| `CLOUDINARY_FOLDER`     | Cloudinary upload folder      | `mini-erp/products`                  |
 
 ### 3. Start the development server
 
-Default users are created automatically on startup if they do not already exist in the database (admin, manager, employee).
+Default users are created automatically on the first database connection if they do not already exist (admin, manager, employee). This works in both local development and Vercel serverless.
 
 ```bash
 npm run dev
@@ -120,6 +161,26 @@ npm run build
 npm start
 ```
 
+### 7. Deploy to Vercel
+
+1. Push the `Server` folder to a GitHub repository
+2. Import the project in [Vercel](https://vercel.com)
+3. Set environment variables:
+
+| Variable | Required |
+| -------- | -------- |
+| `MONGODB_URI` | Yes — MongoDB Atlas connection string |
+| `JWT_SECRET` | Yes |
+| `CLIENT_URL` | Yes — frontend URL(s), comma-separated |
+| `CLOUDINARY_CLOUD_NAME` | Yes |
+| `CLOUDINARY_API_KEY` | Yes |
+| `CLOUDINARY_API_SECRET` | Yes |
+| `CLOUDINARY_FOLDER` | Optional — default `mini-erp/products` |
+
+4. Deploy — Vercel uses `api/index.ts` as the serverless entry point
+
+> Default users are created on the first API request that connects to the database (not only on `server.ts` startup).
+
 ### Available Scripts
 
 | Script          | Description                         |
@@ -138,7 +199,9 @@ npm start
 | CORS error from frontend | Set `CLIENT_URL=http://localhost:5173` in Server `.env` |
 | Login fails / invalid credentials | Start the backend (`npm run dev`); default users are created on first startup |
 | Product list is empty | Add products from the **Products** page in the app (admin or manager) |
-| Product image upload fails | `uploads/` folder is created automatically on first upload |
+| Product image upload fails | Verify Cloudinary credentials; use JPG, PNG, GIF, WebP, BMP, or TIFF under 5 MB |
+| `Unsupported image format` | AVIF/HEIC and other formats are not supported — use JPG or PNG |
+| `Failed to upload image to Cloudinary` | Check API key/secret and Cloudinary account status |
 
 ---
 
@@ -484,7 +547,7 @@ List products with search, filter, pagination, and sorting.
       "purchasePrice": 15,
       "sellingPrice": 25,
       "stockQuantity": 50,
-      "image": "/uploads/sample-mouse.jpg",
+      "image": "https://res.cloudinary.com/your-cloud/image/upload/v123/mini-erp/products/mouse.jpg",
       "createdAt": "...",
       "updatedAt": "..."
     }
@@ -512,21 +575,23 @@ Get a single product by ID.
 
 #### `POST /api/products`
 
-Create a new product with an image upload.
+Create a new product with an image upload to **Cloudinary**.
 
 **Auth:** Required (`products:create`)
 
 **Content-Type:** `multipart/form-data`
 
+> The image is uploaded to Cloudinary by the backend. The API stores the Cloudinary URL in `image`.
+
 | Field           | Type   | Required | Rules                |
 | --------------- | ------ | -------- | -------------------- |
 | `name`          | string | Yes      | Non-empty            |
-| `sku`           | string | Yes      | Non-empty, unique    |
+| `sku`           | string | Yes      | Non-empty; auto-generates unique SKU if duplicate (e.g. `TANVIR-2`) |
 | `category`      | string | Yes      | Non-empty            |
 | `purchasePrice` | number | Yes      | ≥ 0                  |
 | `sellingPrice`  | number | Yes      | ≥ 0                  |
 | `stockQuantity` | number | Yes      | Integer, ≥ 0         |
-| `image`         | file   | Yes      | Image file, max 5 MB |
+| `image`         | file   | Yes      | JPG, PNG, GIF, WebP, BMP, or TIFF — max 5 MB |
 
 **Response `201`:** Created product in `data`.
 
@@ -534,7 +599,7 @@ Create a new product with an image upload.
 
 #### `PUT /api/products/:id`
 
-Update an existing product. All fields are optional; include `image` only when replacing the product image.
+Update an existing product. All fields are optional; include `image` only when replacing the product image. Replacing or deleting a product removes the previous image from Cloudinary.
 
 **Auth:** Required (`products:update`)
 
@@ -699,13 +764,26 @@ Get dashboard statistics and low-stock products.
 
 ---
 
-### Static Files
+### Product Images (Cloudinary)
 
-Product images are served at:
+Product images are uploaded to **Cloudinary** by the backend. The API stores:
 
-```
-GET /uploads/<filename>
-```
+- `image` — full Cloudinary URL (returned to frontend)
+- `imagePublicId` — used internally to delete images from Cloudinary
+
+No images are stored on the server filesystem.
+
+| Rule | Value |
+| ---- | ----- |
+| Allowed formats | JPG, PNG, GIF, WebP, BMP, TIFF |
+| Max file size | 5 MB |
+| Storage | Cloudinary folder (`CLOUDINARY_FOLDER`) |
+
+**Lifecycle:**
+
+- **Create** — image uploaded to Cloudinary, URL saved in database
+- **Update (new image)** — new image uploaded, old image deleted from Cloudinary
+- **Delete product** — product removed from database, image deleted from Cloudinary
 
 ---
 
@@ -719,5 +797,13 @@ GET /uploads/<filename>
 | 401  | Authentication required or invalid token     |
 | 403  | Insufficient permissions                     |
 | 404  | Resource not found                           |
-| 409  | Duplicate value (e.g. SKU or email)          |
+| 409  | Duplicate value (e.g. email)                 |
 | 500  | Internal server error                        |
+
+---
+
+## Related Docs
+
+- [Client README](../Client/README.md) — Frontend setup guide
+- [Project Overview](../PROJECT_OVERVIEW.md) — Full project architecture
+- [Interview Questions](../INTERVIEW_QUESTIONS.md) — Interview Q&A

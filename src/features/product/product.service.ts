@@ -1,4 +1,6 @@
 import { ApiError } from "../../utils/ApiError";
+import { deleteProductImage } from "../../utils/cloudinaryStorage";
+import { generateUniqueSku } from "../../utils/generateUniqueSku";
 import { QueryBuilder } from "../../utils/queryBuilder";
 import { Product, IProduct } from "./product.model";
 
@@ -10,6 +12,7 @@ interface ProductInput {
   sellingPrice: number;
   stockQuantity: number;
   image: string;
+  imagePublicId?: string;
 }
 
 interface ProductQuery {
@@ -21,12 +24,9 @@ interface ProductQuery {
 }
 
 export const createProduct = async (data: ProductInput): Promise<IProduct> => {
-  const existing = await Product.findOne({ sku: data.sku.toUpperCase() });
-  if (existing) {
-    throw new ApiError(409, "Product with this SKU already exists");
-  }
+  const sku = await generateUniqueSku(data.sku);
 
-  return Product.create({ ...data, sku: data.sku.toUpperCase() });
+  return Product.create({ ...data, sku });
 };
 
 export const getProducts = async (query: ProductQuery) => {
@@ -52,15 +52,28 @@ export const updateProduct = async (
   id: string,
   data: Partial<ProductInput>
 ): Promise<IProduct> => {
+  const existing = await Product.findById(id);
+  if (!existing) {
+    throw new ApiError(404, "Product not found");
+  }
+
   if (data.sku) {
-    const existing = await Product.findOne({
-      sku: data.sku.toUpperCase(),
-      _id: { $ne: id },
+    data.sku = await generateUniqueSku(data.sku, id);
+  }
+
+  if (data.image && data.imagePublicId && existing.imagePublicId) {
+    const oldPublicId = existing.imagePublicId;
+    const product = await Product.findByIdAndUpdate(id, data, {
+      new: true,
+      runValidators: true,
     });
-    if (existing) {
-      throw new ApiError(409, "Product with this SKU already exists");
+
+    if (!product) {
+      throw new ApiError(404, "Product not found");
     }
-    data.sku = data.sku.toUpperCase();
+
+    await deleteProductImage(oldPublicId);
+    return product;
   }
 
   const product = await Product.findByIdAndUpdate(id, data, {
@@ -80,6 +93,8 @@ export const deleteProduct = async (id: string): Promise<void> => {
   if (!product) {
     throw new ApiError(404, "Product not found");
   }
+
+  await deleteProductImage(product.imagePublicId);
 };
 
 export const getLowStockProducts = async (
@@ -104,25 +119,4 @@ export const getLowStockProducts = async (
       totalPages: Math.ceil(total / limit) || 1,
     },
   };
-};
-
-export const reduceStock = async (
-  productId: string,
-  quantity: number
-): Promise<IProduct> => {
-  const product = await Product.findById(productId);
-  if (!product) {
-    throw new ApiError(404, `Product not found: ${productId}`);
-  }
-
-  if (product.stockQuantity < quantity) {
-    throw new ApiError(
-      400,
-      `Insufficient stock for "${product.name}". Available: ${product.stockQuantity}, Requested: ${quantity}`
-    );
-  }
-
-  product.stockQuantity -= quantity;
-  await product.save();
-  return product;
 };

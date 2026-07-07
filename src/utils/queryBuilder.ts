@@ -1,14 +1,5 @@
 import { FilterQuery, Model, QueryOptions } from "mongoose";
 
-export interface QueryOptionsInput {
-  search?: string;
-  searchFields?: string[];
-  page?: number;
-  limit?: number;
-  sort?: string;
-  filter?: Record<string, unknown>;
-}
-
 export interface PaginatedResult<T> {
   data: T[];
   meta: {
@@ -77,9 +68,5 @@ export class QueryBuilder<T> {
         totalPages: Math.ceil(total / limit) || 1,
       },
     };
-  }
-
-  async findAll(): Promise<T[]> {
-    return this.model.find(this.query, null, this.options);
   }
 }

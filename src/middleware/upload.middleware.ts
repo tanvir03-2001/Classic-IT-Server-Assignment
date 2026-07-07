@@ -1,45 +1,37 @@
 import multer, { MulterError } from "multer";
-import path from "path";
-import fs from "fs";
 import { Request, Response, NextFunction } from "express";
+import {
+  isAllowedImageMimeType,
+  MAX_IMAGE_SIZE_BYTES,
+  MAX_IMAGE_SIZE_MB,
+  ALLOWED_IMAGE_LABEL,
+} from "../constants/imageUpload";
 import { ApiError } from "../utils/ApiError";
-import { getUploadsPath } from "../utils/uploadsPath";
 
-const uploadDir = getUploadsPath();
-
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (_req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `${uniqueSuffix}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
 
 const fileFilter = (
   _req: Request,
   file: Express.Multer.File,
   cb: multer.FileFilterCallback
 ) => {
-  // Support any image MIME type (image/*). Non-image files are rejected.
-  // This enables JPG/PNG/WebP/GIF/SVG/HEIC etc. depending on client capability.
-  if (file.mimetype?.startsWith("image/")) {
+  if (isAllowedImageMimeType(file.mimetype)) {
     cb(null, true);
-  } else {
-    cb(new ApiError(400, "Only image files are allowed"));
+    return;
   }
+
+  cb(
+    new ApiError(
+      400,
+      `Unsupported image format. Allowed formats: ${ALLOWED_IMAGE_LABEL}.`
+    )
+  );
 };
 
 const multerUpload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: MAX_IMAGE_SIZE_BYTES },
 });
 
 export const handleUpload = (fieldName: string) => {
@@ -47,7 +39,9 @@ export const handleUpload = (fieldName: string) => {
     multerUpload.single(fieldName)(req, res, (err) => {
       if (err instanceof MulterError) {
         if (err.code === "LIMIT_FILE_SIZE") {
-          return next(new ApiError(400, "Image size must be less than 5MB"));
+          return next(
+            new ApiError(400, `Image size must be less than ${MAX_IMAGE_SIZE_MB}MB`)
+          );
         }
         return next(new ApiError(400, err.message));
       }
@@ -58,5 +52,3 @@ export const handleUpload = (fieldName: string) => {
     });
   };
 };
-
-export const upload = multerUpload;
