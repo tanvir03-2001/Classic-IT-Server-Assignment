@@ -98,6 +98,7 @@ CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
 CLOUDINARY_FOLDER=mini-erp/products
 ```
+I have attached the Cloudinary environment variables (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`) in the email. Just add these values to your `.env` file, and it will work. There is no need to create a new Cloudinary account or set up anything else.
 
 | Variable         | Description                          | Default                              |
 | ---------------- | ------------------------------------ | ------------------------------------ |
